@@ -1,0 +1,158 @@
+*rex-nav.txt*  Move between Neovim windows and Rex panes with the same keys
+
+==============================================================================
+CONTENTS                                                    *rex-nav-contents*
+
+  1. Introduction ............................................ |rex-nav|
+  2. Installation .................................... |rex-nav-install|
+  3. Configuration .................................... |rex-nav-config|
+  4. Functions ..................................... |rex-nav-functions|
+  5. tmux and ssh ...................................... |rex-nav-tmux|
+  6. Troubleshooting ........................ |rex-nav-troubleshooting|
+
+==============================================================================
+1. INTRODUCTION                                                      *rex-nav*
+
+rex-nav.nvim moves between Neovim windows and Rex panes with the same keys,
+CTRL-H, CTRL-J, CTRL-K and CTRL-L by default.
+
+It has two halves, and both are required:
+
+- The Rex side binds the keys in Rex. When the focused pane runs Neovim, Rex
+  sends Neovim the key. Otherwise Rex moves focus to the next pane.
+
+Rex sends the key itself, without the text it typed, so on a Mac Neovim gets
+ALT-H even when Rex's Option key setting makes Option+h type a character.
+- The Neovim side maps the keys to move between Neovim windows. At Neovim's
+  edge, it runs `rex focus {direction}` to move on to the next Rex pane.
+
+Requires Neovim 0.10 or later and the Rex CLI.
+
+==============================================================================
+2. INSTALLATION                                              *rex-nav-install*
+
+Neovim ~
+
+Install the plugin and call |rex-nav.setup()|. With Neovim 0.12's |vim.pack|:
+>lua
+    vim.pack.add({ 'https://github.com/diwash007/rex-nav.nvim' })
+    require('rex-nav').setup()
+<
+With lazy.nvim: >lua
+    { 'diwash007/rex-nav.nvim', lazy = false, opts = {} }
+<
+                                                                 *rex-nav-rex*
+Rex ~
+
+Rex has no plugin manager, but its config can load Lua modules from any
+folder on `package.path`. In your Rex config (~/.config/rex/init.lua, or
+under $XDG_CONFIG_HOME or at $REX_CONFIG when those are set), add the
+plugin's `rex` folder and call setup(): >lua
+    package.path = package.path .. ';' .. os.getenv('HOME')
+      .. '/.local/share/nvim/site/pack/core/opt/rex-nav.nvim/rex/?.lua'
+    require('rex-nav').setup()
+<
+For lazy.nvim, the plugin is in ~/.local/share/nvim/lazy/rex-nav.nvim. This
+prints where the file is: >vim
+    :lua print(vim.api.nvim_get_runtime_file('rex/rex-nav.lua', false)[1])
+<
+Check the config with `rex config check` and apply it with
+`rex config reload`. Rex keeps the code it loaded, so reload again after
+updating the plugin.
+
+==============================================================================
+3. CONFIGURATION                                              *rex-nav-config*
+
+Both halves must use the same keys.
+
+                                                             *rex-nav.setup()*
+Neovim side, with the defaults: >lua
+    require('rex-nav').setup({
+      -- normal-mode keys; false maps none
+      keys = {
+        left = '<C-h>', down = '<C-j>', up = '<C-k>', right = '<C-l>',
+      },
+      -- continue from the opposite edge when no Rex pane lies that way
+      wrap = false,
+      -- the Rex CLI; defaults to $REX_BIN_DIR/rex, then rex on PATH
+      rex_cmd = nil,
+    })
+<
+Rex side, in your Rex config, with the defaults: >lua
+    require('rex-nav').setup({
+      -- Rex key names: a letter or digit with modifiers
+      keys = {
+        left = 'ctrl+h', down = 'ctrl+j', up = 'ctrl+k', right = 'ctrl+l',
+      },
+      -- Lua patterns for the programs that get the keys
+      programs = { '^nvim$' },
+      -- continue from the opposite edge when no pane lies that way
+      wrap = false,
+    })
+<
+In both halves, setting some keys keeps the defaults for the rest, and a key
+set to `false` stays unmapped.
+
+`programs` is matched against the pane's foreground program: its name, the
+path it was started as, and its path with links resolved. For a script run by
+an interpreter such as Python or Node, the script's name is matched too. Only
+list programs that hand focus back to Rex at their edge. Vim isn't in the
+list: Vim would get the keys and keep them.
+
+To use ALT instead of CTRL, set `<M-h>`, `<M-j>`, `<M-k>` and `<M-l>` in
+Neovim, and `alt+h`, `alt+j`, `alt+k` and `alt+l` in Rex.
+
+==============================================================================
+4. FUNCTIONS                                               *rex-nav-functions*
+
+                                                          *rex-nav.navigate()*
+navigate({direction})
+    Move to the Neovim window in {direction}, one of `'left'`, `'down'`,
+    `'up'` or `'right'`. At Neovim's edge, move to the Rex pane in that
+    direction. Returns `true` when focus moved between Neovim windows.
+
+                                     *rex-nav.left()* *rex-nav.down()*
+                                     *rex-nav.up()* *rex-nav.right()*
+left(), down(), up(), right()
+    Shorthands for |rex-nav.navigate()|. With `keys = false`, map them
+    yourself: >lua
+    vim.keymap.set('n', '<C-h>', require('rex-nav').left)
+<
+    To move out of |terminal| buffers too: >lua
+    vim.keymap.set('t', '<C-h>',
+      [[<C-\><C-n><Cmd>lua require('rex-nav').left()<CR>]])
+<
+                                                            *rex-nav.in_rex()*
+in_rex()
+    Returns `true` when Neovim runs directly in a Rex pane as a terminal UI:
+    `$REX_BLOCK` is set, `$TMUX` isn't, and no GUI is attached.
+
+==============================================================================
+5. TMUX AND SSH                                                 *rex-nav-tmux*
+
+Rex sends the keys only to Neovim running directly in a pane. In a pane
+running tmux or ssh, Rex sees `tmux` or `ssh` as the foreground program and
+moves between Rex panes, so use tmux's own keys there.
+
+If you also use tmux in another terminal, the Neovim side stops at Neovim's
+edge inside tmux. To hand off to tmux there, set `keys = false` and map the
+keys to your tmux plugin when `$TMUX` is set and to |rex-nav.navigate()|
+otherwise. The README has an example.
+
+==============================================================================
+6. TROUBLESHOOTING                                   *rex-nav-troubleshooting*
+
+Run `:checkhealth rex-nav`.
+
+- The keys never reach Neovim: the Rex side isn't loaded, or its keys differ
+  from Neovim's. `rex keymap` shows what each key does in Rex.
+- Neovim doesn't move on to Rex panes: Neovim isn't running directly in a Rex
+  pane as a terminal UI. It stops at its edge when `$REX_BLOCK` is unset,
+  inside tmux, and in GUIs such as Neovide.
+- Rex moves away from Neovim instead of sending it the key: Neovim isn't
+  the pane's foreground program. If a shell script starts Neovim, Rex sees the
+  shell: start Neovim with `exec nvim` in the script.
+
+Moving focus out of a zoomed pane ends the zoom.
+
+ vim:tw=78:ts=8:ft=help:norl:
