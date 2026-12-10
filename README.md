@@ -4,6 +4,10 @@ Move between Neovim windows and [Rex](https://www.superlogical.com/rex) panes
 with the same keys, `ctrl+h/j/k/l` by default. It is
 [vim-tmux-navigator](https://github.com/christoomey/vim-tmux-navigator) for Rex.
 
+![alt+h/j/k/l moving between a shell, Neovim's windows and more Rex panes](https://raw.githubusercontent.com/diwash007/rex-nav.nvim/assets/demo.gif)
+
+The demo uses [alt+h/j/k/l](#althjkl) with `wrap = true`.
+
 ## How it works
 
 The plugin has two halves, and both are required:
